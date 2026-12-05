@@ -1953,6 +1953,18 @@ audioPlayer.addEventListener("ended", () => {
     if (event.key === "Escape" && studySheet?.classList.contains("is-open")) setSheet(false);
   });
 
+  // Deep links (?surah=&ayah=) and resumed sessions: bring the selected ayah into view once it renders.
+  const scrollOnce = new MutationObserver(() => {
+    const selected = versesContainer.querySelector(".verse-card.is-selected");
+    if (!selected) return;
+    scrollOnce.disconnect();
+    if (selected !== versesContainer.querySelector(".verse-card")) {
+      setTimeout(() => selected.scrollIntoView({ block: "center", behavior: "smooth" }), 150);
+    }
+  });
+  scrollOnce.observe(versesContainer, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  setTimeout(() => scrollOnce.disconnect(), 20000);
+
   // Resume banner: the reader already reopens the last verse; tell the user and offer a fresh start.
   const params = new URLSearchParams(window.location.search);
   const saved = loadSavedState();
