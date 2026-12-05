@@ -81,6 +81,12 @@ const UI_TRANSLATIONS = {
   english: {
     networkLink: "More from YouOOO",
     salahLink: "Learn Wudu & Salah for Kids",
+    settingsLabel: "Settings",
+    studyPanelTitle: "Translation & Tafsir",
+    readFullTafsir: "Read full tafsir",
+    collapseTafsir: "Show less",
+    resumeText: "Welcome back — continuing from {verse}.",
+    startOver: "Start from Al-Fatiha",
     heroEyebrow: "Quran Reading Experience",
     heroTitle: "Read Quran Online with Translation, Tafsir, Audio & Word-by-Word Learning",
     heroText:
@@ -129,10 +135,10 @@ const UI_TRANSLATIONS = {
     linkReady: "Link ready in address bar",
     readingSurface: "Reading Surface",
     arabicText: "Arabic Text",
-    playSelectedAyah: "Play selected ayah",
-    playPageAyahByAyah: "Play page ayah by ayah",
-    playFullSurah: "Play full surah",
-    fullScreenReadingMode: "Full Screen Reading Mode",
+    playSelectedAyah: "Play ayah",
+    playPageAyahByAyah: "Play page",
+    playFullSurah: "Play surah",
+    fullScreenReadingMode: "Full screen",
     loadingQuranContent: "Loading Quran content...",
     loadingChapterData: "Choose a surah or page to begin reading",
     sunniTafsir: "Sunni tafsir",
@@ -200,6 +206,12 @@ const UI_TRANSLATIONS = {
   arabic: {
     networkLink: "المزيد من YouOOO",
     salahLink: "تعلم الوضوء والصلاة للأطفال",
+    settingsLabel: "الإعدادات",
+    studyPanelTitle: "الترجمة والتفسير",
+    readFullTafsir: "اقرأ التفسير كاملاً",
+    collapseTafsir: "عرض أقل",
+    resumeText: "مرحباً بعودتك — نكمل من {verse}.",
+    startOver: "ابدأ من الفاتحة",
     heroEyebrow: "تجربة قراءة القرآن",
     heroTitle: "اقرأ القرآن أونلاين مع الترجمة والتفسير والصوت ومعاني الكلمات",
     heroText:
@@ -248,10 +260,10 @@ const UI_TRANSLATIONS = {
     linkReady: "الرابط جاهز في شريط العنوان",
     readingSurface: "مساحة القراءة",
     arabicText: "النص العربي",
-    playSelectedAyah: "تشغيل الآية المختارة",
-    playPageAyahByAyah: "تشغيل الصفحة آية بآية",
-    playFullSurah: "تشغيل السورة كاملة",
-    fullScreenReadingMode: "وضع القراءة بملء الشاشة",
+    playSelectedAyah: "تشغيل الآية",
+    playPageAyahByAyah: "تشغيل الصفحة",
+    playFullSurah: "تشغيل السورة",
+    fullScreenReadingMode: "ملء الشاشة",
     loadingQuranContent: "جارٍ تحميل محتوى القرآن...",
     loadingChapterData: "جارٍ تحميل بيانات السورة...",
     sunniTafsir: "تفسير سني",
@@ -406,6 +418,9 @@ function getInitialTarget() {
 
 function applySavedPreferences() {
   const saved = loadSavedState();
+  if (!saved.settings && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+    state.settings.theme = "dark";
+  }
   if (saved.language) {
     state.selectedLanguageCode = saved.language;
   }
@@ -1895,5 +1910,84 @@ audioPlayer.addEventListener("ended", () => {
   state.playback.mode = "page";
   selectVerse(nextVerseKey, { autoplay: true, keepPlaybackMode: true });
 });
+
+// ---- Reader layout helpers (settings drawer, tafsir expand, study sheet, resume banner) ----
+(function setupReaderLayout() {
+  const settingsToggle = document.querySelector("#settings-toggle");
+  const settingsDrawer = document.querySelector("#settings-drawer");
+  const tafsirExpand = document.querySelector("#tafsir-expand");
+  const studySheet = document.querySelector("#study-sheet");
+  const sheetOpen = document.querySelector("#sheet-open");
+  const sheetClose = document.querySelector("#sheet-close");
+  const resumeBanner = document.querySelector("#resume-banner");
+
+  settingsToggle?.addEventListener("click", () => {
+    const open = settingsDrawer.hidden;
+    settingsDrawer.hidden = !open;
+    settingsToggle.setAttribute("aria-expanded", String(open));
+  });
+
+  function refreshTafsirExpand() {
+    if (!tafsirExpand) return;
+    tafsirContentEl.classList.remove("is-expanded");
+    requestAnimationFrame(() => {
+      const overflowing = tafsirContentEl.scrollHeight > tafsirContentEl.clientHeight + 8;
+      tafsirExpand.hidden = !overflowing;
+      tafsirExpand.textContent = t("readFullTafsir");
+    });
+  }
+  tafsirExpand?.addEventListener("click", () => {
+    const expanded = tafsirContentEl.classList.toggle("is-expanded");
+    tafsirExpand.textContent = expanded ? t("collapseTafsir") : t("readFullTafsir");
+    if (!expanded) tafsirContentEl.scrollTop = 0;
+  });
+  new MutationObserver(refreshTafsirExpand).observe(tafsirContentEl, { childList: true, characterData: true, subtree: true });
+
+  function setSheet(open) {
+    studySheet?.classList.toggle("is-open", open);
+    document.body.classList.toggle("sheet-open", open);
+  }
+  sheetOpen?.addEventListener("click", () => setSheet(!studySheet.classList.contains("is-open")));
+  sheetClose?.addEventListener("click", () => setSheet(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && studySheet?.classList.contains("is-open")) setSheet(false);
+  });
+
+  // Deep links (?surah=&ayah=) and resumed sessions: bring the selected ayah into view once it renders.
+  const scrollOnce = new MutationObserver(() => {
+    const selected = versesContainer.querySelector(".verse-card.is-selected");
+    if (!selected) return;
+    scrollOnce.disconnect();
+    if (selected !== versesContainer.querySelector(".verse-card")) {
+      setTimeout(() => selected.scrollIntoView({ block: "center", behavior: "smooth" }), 150);
+    }
+  });
+  scrollOnce.observe(versesContainer, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  setTimeout(() => scrollOnce.disconnect(), 20000);
+
+  // Resume banner: the reader already reopens the last verse; tell the user and offer a fresh start.
+  const params = new URLSearchParams(window.location.search);
+  const saved = loadSavedState();
+  const hasUrlTarget = params.get("surah") || params.get("chapter") || params.get("page");
+  const resumeKey = saved.selectedVerseKey;
+  if (resumeBanner && !hasUrlTarget && resumeKey && resumeKey !== "1:1") {
+    const render = () => {
+      document.querySelector("#resume-text").textContent = t("resumeText", { verse: resumeKey });
+      document.querySelector("#resume-start-over").textContent = t("startOver");
+    };
+    render();
+    resumeBanner.hidden = false;
+    uiLanguageSelect?.addEventListener("change", () => setTimeout(render, 0));
+    document.querySelector("#resume-dismiss")?.addEventListener("click", () => {
+      resumeBanner.hidden = true;
+    });
+    document.querySelector("#resume-start-over")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      resumeBanner.hidden = true;
+      chapterSelect.value = "1";
+      chapterSelect.dispatchEvent(new Event("change"));
+    });
+  }
+})();
 
 bootstrap();

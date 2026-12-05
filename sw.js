@@ -1,9 +1,9 @@
-const CACHE = "quran-v5";
+const CACHE = "quran-v6";
 const STATIC = [
   "/",
   "/index.html",
-  "/style.css?v=20261205a",
-  "/script.js?v=20261205a",
+  "/style.css?v=20261205b",
+  "/script.js?v=20261205b",
   "/manifest.json",
   "/favicon.png",
   "/resources.html",

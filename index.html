@@ -37,10 +37,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Syne:wght@500;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Inter:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   >
-  <link rel="stylesheet" href="style.css?v=20261205a">
+  <link rel="stylesheet" href="style.css?v=20261205b">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -68,40 +68,198 @@
   <!-- Cloudflare Web Analytics -->
   <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "007cff4f5cde4adba64a2c029ad46bce"}'></script>
 </head>
-<body>
+<body class="reader-home">
   <div class="page-backdrop"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Quran YouOOO home">
+      <span class="brand-mark" aria-hidden="true">۞</span>
+      <span class="brand-name">Quran <b>YouOOO</b></span>
+    </a>
+    <nav class="network-row">
+      <a class="network-link salah-link" href="https://salah.youooo.com/" target="_blank" rel="noopener" data-i18n="salahLink">Learn Wudu &amp; Salah for Kids</a>
+      <a class="network-link" href="https://youooo.com" target="_blank" rel="noopener" data-i18n="networkLink">More from YouOOO</a>
+    </nav>
+    <label class="ui-lang">
+      <span class="sr-only" data-i18n="interfaceLanguage">Interface Language</span>
+      <select id="ui-language-select">
+        <option value="english">English</option>
+        <option value="arabic">العربية</option>
+      </select>
+    </label>
+  </header>
 
   <header class="hero">
     <div class="hero-copy">
-      <div class="network-row">
-        <a class="network-link" href="https://youooo.com" target="_blank" rel="noopener" data-i18n="networkLink">More from YouOOO</a>
-        <a class="network-link salah-link" href="https://salah.youooo.com/" target="_blank" rel="noopener" data-i18n="salahLink">Learn Wudu &amp; Salah for Kids</a>
-      </div>
       <p class="eyebrow" data-i18n="heroEyebrow">Quran Reading Experience</p>
       <h1 data-i18n="heroTitle">Read Quran Online with Translation, Tafsir, Audio & Word-by-Word Learning</h1>
       <p class="hero-text" data-i18n="heroText">
         Free Quran reader for non-Arabic speakers. Read, listen, and understand the Quran with multiple languages,
         tafsir, audio recitation, and word-by-word translation.
       </p>
-      <div class="hero-meta">
-        <article class="hero-chip">
-          <strong data-i18n="heroChipReadingTitle">Reading Mode</strong>
-          <span data-i18n="heroChipReadingText">Mushaf page flow with chapter jump</span>
-        </article>
-        <article class="hero-chip">
-          <strong data-i18n="heroChipWordTitle">Word Help</strong>
-          <span data-i18n="heroChipWordText">Tap or hover Arabic words to see translation</span>
-        </article>
-        <article class="hero-chip">
-          <strong data-i18n="heroChipTafsirTitle">Tafsir</strong>
-          <span data-i18n="heroChipTafsirText">English or Arabic Sunni tafsir panel</span>
-        </article>
-      </div>
     </div>
   </header>
 
+  <div id="resume-banner" class="resume-banner" hidden>
+    <span id="resume-text"></span>
+    <a id="resume-start-over" href="/?page=1"></a>
+    <button id="resume-dismiss" type="button" aria-label="Dismiss">✕</button>
+  </div>
+
+  <main class="app-shell">
+    <section id="reader" class="controls-panel panel">
+      <div class="toolbar">
+        <label class="field toolbar-surah">
+          <span data-i18n="surahLabel">Surah</span>
+          <select id="chapter-select"></select>
+        </label>
+
+        <label class="field toolbar-page">
+          <span data-i18n="pageField">Page</span>
+          <div class="page-input-row">
+            <button id="prev-page" class="ghost-button" type="button" data-i18n="prev">Prev</button>
+            <input id="page-input" type="number" min="1" max="604" value="1">
+            <button id="next-page" class="ghost-button" type="button" data-i18n="next">Next</button>
+          </div>
+        </label>
+
+        <label class="field toolbar-search">
+          <span data-i18n="searchLabel">Search Surah / Ayah</span>
+          <div class="search-row">
+            <input id="reader-search" type="search" placeholder="Al-Fatiha, 2:255, page 10" data-i18n-placeholder="searchPlaceholder">
+            <button id="reader-search-button" class="ghost-button" type="button" data-i18n="go">Go</button>
+          </div>
+        </label>
+
+        <button id="settings-toggle" class="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-drawer">
+          <span aria-hidden="true">⚙</span> <span data-i18n="settingsLabel">Settings</span>
+        </button>
+      </div>
+
+      <div id="settings-drawer" class="settings-drawer" hidden>
+        <div class="controls-grid">
+          <label class="field">
+            <span data-i18n="translationLanguage">Translation Language</span>
+            <select id="language-select"></select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="reciterLabel">Reciter</span>
+            <select id="reciter-select"></select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="tafsirLanguage">Tafsir Language</span>
+            <select id="tafsir-language-select">
+              <option value="english" data-i18n="englishTafsir">English tafsir</option>
+              <option value="arabic" data-i18n="arabicTafsir">Arabic tafsir</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="juzLabel">Juz</span>
+            <select id="juz-select"></select>
+          </label>
+
+          <label class="field">
+            <span data-i18n="readingOptions">Reading Options</span>
+            <div class="reader-option-row">
+              <button id="font-smaller" class="ghost-button compact-button" type="button">A-</button>
+              <button id="font-larger" class="ghost-button compact-button" type="button">A+</button>
+              <button id="theme-toggle" class="ghost-button compact-button" type="button" data-i18n="night">Night</button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="memorization">Memorization</span>
+            <button id="repeat-toggle" class="ghost-button" type="button" aria-pressed="false" data-i18n="repeatAyahOff">Repeat ayah: off</button>
+          </label>
+        </div>
+      </div>
+
+      <div class="reader-status">
+        <div>
+          <strong id="page-label">Page 1</strong>
+          <span id="chapter-label">Choose a surah or page to begin reading</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout-grid">
+      <article class="panel mushaf-panel">
+        <div id="loading" class="loading-state" data-i18n="loadingQuranContent">Loading Quran content...</div>
+        <div id="error" class="error-state" hidden></div>
+        <div id="verses" class="verses" aria-live="polite"></div>
+      </article>
+
+      <aside id="study-sheet" class="sidebar-stack">
+        <div class="sheet-handle">
+          <strong data-i18n="studyPanelTitle">Translation &amp; Tafsir</strong>
+          <button id="sheet-close" class="sheet-close" type="button" aria-label="Close">✕</button>
+        </div>
+        <article class="panel translation-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow" data-i18n="selectedVerseEyebrow">Selected Verse</p>
+              <h2 data-i18n="translationHeading">Translation</h2>
+            </div>
+            <button id="copy-verse-link" class="inline-link-button" type="button" data-i18n="copySelectedVerseLink">Copy selected verse link</button>
+          </div>
+          <div id="selected-verse" class="selected-verse" data-i18n="selectedVerseEmpty">
+            Select an ayah to review its translation and commentary. The reader retrieves the selected edition
+            from Quran.com; see Sources and Attribution for details.
+          </div>
+        </article>
+
+        <article class="panel tafsir-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow" data-i18n="tafsirEyebrow">Tafsir</p>
+              <h2 data-i18n="sunniCommentary">Sunni Commentary</h2>
+            </div>
+          </div>
+          <p class="tafsir-meta"><strong id="tafsir-label" data-i18n="sunniTafsir">Sunni tafsir</strong> · <span id="tafsir-source-label" data-i18n="lookingForIbnKathir">Source details appear after an ayah is selected</span></p>
+          <div id="tafsir-content" class="tafsir-content" data-i18n="tafsirEmpty">
+            English or Arabic tafsir will appear here after you select a verse.
+          </div>
+          <button id="tafsir-expand" class="tafsir-expand" type="button" hidden data-i18n="readFullTafsir">Read full tafsir</button>
+        </article>
+      </aside>
+    </section>
+
+    <section class="panel audio-panel audio-bar" aria-label="Recitation">
+      <div class="audio-bar-info">
+        <p class="eyebrow" data-i18n="recitationEyebrow">Recitation</p>
+        <p id="audio-caption" class="sidebar-note" data-i18n="audioCaptionStart">Click any ayah once to start playback.</p>
+      </div>
+      <audio id="audio-player" controls preload="none"></audio>
+      <div class="playback-actions">
+        <button id="play-selected" class="primary-button" type="button" data-i18n="playSelectedAyah">Play selected ayah</button>
+        <button id="play-page" class="ghost-button" type="button" data-i18n="playPageAyahByAyah">Play page ayah by ayah</button>
+        <button id="play-surah" class="ghost-button" type="button" data-i18n="playFullSurah">Play full surah</button>
+        <button id="open-fullscreen-reading" class="ghost-button" type="button">Full Screen Reading Mode</button>
+        <button id="sheet-open" class="ghost-button sheet-open" type="button" data-i18n="tafsirEyebrow">Tafsir</button>
+      </div>
+    </section>
+  </main>
+
   <section class="seo-intro">
     <div class="seo-intro-card">
+      <div class="hero-meta">
+          <article class="hero-chip">
+            <strong data-i18n="heroChipReadingTitle">Reading Mode</strong>
+            <span data-i18n="heroChipReadingText">Mushaf page flow with chapter jump</span>
+          </article>
+          <article class="hero-chip">
+            <strong data-i18n="heroChipWordTitle">Word Help</strong>
+            <span data-i18n="heroChipWordText">Tap or hover Arabic words to see translation</span>
+          </article>
+          <article class="hero-chip">
+            <strong data-i18n="heroChipTafsirTitle">Tafsir</strong>
+            <span data-i18n="heroChipTafsirText">English or Arabic Sunni tafsir panel</span>
+          </article>
+        </div>
+
       <p class="eyebrow" data-i18n="introEyebrow">Understand The Quran</p>
       <h2 data-i18n="introTitle">Read Quran online with translation, tafsir, audio, and word-by-word help.</h2>
       <p data-i18n="introBody1">
@@ -190,163 +348,6 @@
     </div>
   </section>
 
-  <main class="app-shell">
-    <section id="reader" class="controls-panel panel">
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow" data-i18n="controlsEyebrow">Controls</p>
-          <h2 data-i18n="readerSetup">Reader Setup</h2>
-        </div>
-      </div>
-
-      <div class="controls-grid">
-        <label class="field">
-          <span data-i18n="interfaceLanguage">Interface Language</span>
-          <select id="ui-language-select">
-            <option value="english">English</option>
-            <option value="arabic">العربية</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="surahLabel">Surah</span>
-          <select id="chapter-select"></select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="pageField">Page</span>
-          <div class="page-input-row">
-            <button id="prev-page" class="ghost-button" type="button" data-i18n="prev">Prev</button>
-            <input id="page-input" type="number" min="1" max="604" value="1">
-            <button id="next-page" class="ghost-button" type="button" data-i18n="next">Next</button>
-          </div>
-        </label>
-
-        <label class="field">
-          <span data-i18n="translationLanguage">Translation Language</span>
-          <select id="language-select"></select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="reciterLabel">Reciter</span>
-          <select id="reciter-select"></select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="tafsirLanguage">Tafsir Language</span>
-          <select id="tafsir-language-select">
-            <option value="english" data-i18n="englishTafsir">English tafsir</option>
-            <option value="arabic" data-i18n="arabicTafsir">Arabic tafsir</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="juzLabel">Juz</span>
-          <select id="juz-select"></select>
-        </label>
-
-        <label class="field">
-          <span data-i18n="searchLabel">Search Surah / Ayah</span>
-          <div class="search-row">
-            <input id="reader-search" type="search" placeholder="Al-Fatiha, 2:255, page 10" data-i18n-placeholder="searchPlaceholder">
-            <button id="reader-search-button" class="ghost-button" type="button" data-i18n="go">Go</button>
-          </div>
-        </label>
-
-        <label class="field">
-          <span data-i18n="readingOptions">Reading Options</span>
-          <div class="reader-option-row">
-            <button id="font-smaller" class="ghost-button compact-button" type="button">A-</button>
-            <button id="font-larger" class="ghost-button compact-button" type="button">A+</button>
-            <button id="theme-toggle" class="ghost-button compact-button" type="button" data-i18n="night">Night</button>
-          </div>
-        </label>
-
-        <label class="field">
-          <span data-i18n="memorization">Memorization</span>
-          <button id="repeat-toggle" class="ghost-button" type="button" aria-pressed="false" data-i18n="repeatAyahOff">Repeat ayah: off</button>
-        </label>
-      </div>
-
-      <div class="reader-status">
-        <div>
-          <strong id="page-label">Page 1</strong>
-          <span id="chapter-label" data-i18n="loadingChapterData">Choose a surah or page to begin reading</span>
-        </div>
-        <div>
-          <strong id="tafsir-label" data-i18n="sunniTafsir">Sunni tafsir</strong>
-          <span id="tafsir-source-label" data-i18n="lookingForIbnKathir">Source details appear after an ayah is selected</span>
-        </div>
-        <div>
-          <strong data-i18n="shareLabel">Share</strong>
-          <button id="copy-verse-link" class="inline-link-button" type="button" data-i18n="copySelectedVerseLink">Copy selected verse link</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="layout-grid">
-      <article class="panel mushaf-panel">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow" data-i18n="readingSurface">Reading Surface</p>
-            <h2 data-i18n="arabicText">Arabic Text</h2>
-          </div>
-          <div class="playback-actions">
-            <button id="play-selected" class="primary-button" type="button" data-i18n="playSelectedAyah">Play selected ayah</button>
-            <button id="play-page" class="ghost-button" type="button" data-i18n="playPageAyahByAyah">Play page ayah by ayah</button>
-            <button id="play-surah" class="ghost-button" type="button" data-i18n="playFullSurah">Play full surah</button>
-            <button id="open-fullscreen-reading" class="ghost-button" type="button">Full Screen Reading Mode</button>
-          </div>
-        </div>
-
-        <div id="loading" class="loading-state" data-i18n="loadingQuranContent">Loading Quran content...</div>
-        <div id="error" class="error-state" hidden></div>
-        <div id="verses" class="verses" aria-live="polite"></div>
-      </article>
-
-      <aside class="sidebar-stack">
-        <article class="panel audio-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow" data-i18n="recitationEyebrow">Recitation</p>
-              <h2 data-i18n="makkahImamDefault">Makkah Imam Default</h2>
-            </div>
-          </div>
-          <p class="sidebar-copy" data-i18n="audioPanelCopy">
-            Click an ayah once to start recitation immediately, play the page ayah by ayah, or switch to full surah playback.
-          </p>
-          <audio id="audio-player" controls preload="none"></audio>
-          <p id="audio-caption" class="sidebar-note" data-i18n="audioCaptionStart">Click any ayah once to start playback.</p>
-        </article>
-
-        <article class="panel translation-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow" data-i18n="selectedVerseEyebrow">Selected Verse</p>
-              <h2 data-i18n="translationHeading">Translation</h2>
-            </div>
-          </div>
-          <div id="selected-verse" class="selected-verse" data-i18n="selectedVerseEmpty">
-            Select an ayah to review its translation and commentary. The reader retrieves the selected edition
-            from Quran.com; see Sources and Attribution for details.
-          </div>
-        </article>
-
-        <article class="panel tafsir-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow" data-i18n="tafsirEyebrow">Tafsir</p>
-              <h2 data-i18n="sunniCommentary">Sunni Commentary</h2>
-            </div>
-          </div>
-          <div id="tafsir-content" class="tafsir-content" data-i18n="tafsirEmpty">
-            English or Arabic tafsir will appear here after you select a verse.
-          </div>
-        </article>
-      </aside>
-    </section>
-  </main>
-
   <section class="seo-surah-hub trust-section">
     <div class="trust-card">
       <p class="eyebrow">Trust &amp; Purpose</p>
@@ -416,7 +417,7 @@
     </section>
   </div>
 
-  <script src="script.js?v=20261205a"></script>
+  <script src="script.js?v=20261205b"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
