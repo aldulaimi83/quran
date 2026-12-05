@@ -80,6 +80,7 @@ const mushafExitButton = document.querySelector("#mushaf-exit-button");
 const UI_TRANSLATIONS = {
   english: {
     networkLink: "More from YouOOO",
+    salahLink: "Learn Wudu & Salah for Kids",
     heroEyebrow: "Quran Reading Experience",
     heroTitle: "Read Quran Online with Translation, Tafsir, Audio & Word-by-Word Learning",
     heroText:
@@ -198,6 +199,7 @@ const UI_TRANSLATIONS = {
   },
   arabic: {
     networkLink: "المزيد من YouOOO",
+    salahLink: "تعلم الوضوء والصلاة للأطفال",
     heroEyebrow: "تجربة قراءة القرآن",
     heroTitle: "اقرأ القرآن أونلاين مع الترجمة والتفسير والصوت ومعاني الكلمات",
     heroText:

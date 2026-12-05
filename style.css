@@ -498,6 +498,13 @@ select {
   font-weight: 700;
 }
 
+.network-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin-bottom: 0.9rem;
+}
+
 .network-link:hover {
   color: var(--green);
 }
