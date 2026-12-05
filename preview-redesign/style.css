@@ -1600,3 +1600,11 @@ body.reader-home[data-ui-language="arabic"] {
   .reader-home .audio-bar .playback-actions button { padding: 0.5rem 0.7rem; font-size: 0.84rem; }
   .reader-home .audio-panel audio { width: 100%; height: 36px; }
 }
+.reader-home .tafsir-content h1,
+.reader-home .tafsir-content h2,
+.reader-home .tafsir-content h3 { font-size: 1.05rem; line-height: 1.4; margin: 1rem 0 0.4rem; color: var(--green); }
+@media (max-width: 900px) {
+  .reader-home .audio-bar .playback-actions #play-selected { order: 0; }
+  .reader-home .audio-bar .playback-actions #sheet-open { order: 1; background: var(--green-soft); }
+  .reader-home .audio-bar .playback-actions button:not(#play-selected):not(#sheet-open) { order: 2; }
+}
