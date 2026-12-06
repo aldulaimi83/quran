@@ -27,11 +27,6 @@
     content="Popular Quran surah pages, beginner study guides, and tafsir resources on Quran YouOOO."
   >
   <meta name="twitter:image" content="https://quran.youooo.com/favicon.png">
-  <link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
-  <link rel="shortcut icon" href="favicon.png">
-  <link rel="apple-touch-icon" href="favicon.png">
-  <meta name="theme-color" content="#234638">
-  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -41,6 +36,16 @@
   <link rel="stylesheet" href="style.css?v=20260510b">
   <!-- Cloudflare Web Analytics -->
   <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "007cff4f5cde4adba64a2c029ad46bce"}'></script>
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#234638">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quran">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <script src="/install.js?v=1" defer></script>
 </head>
 <body>
   <div class="page-backdrop"></div>
@@ -246,10 +251,5 @@
     </div>
   </footer>
 
-  <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-  </script>
 </body>
 </html>

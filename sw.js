@@ -1,11 +1,19 @@
-const CACHE = "quran-v6";
+// Quran YouOOO service worker: makes the site installable and readable offline.
+const CACHE = "quran-v7";
+const API_CACHE = "quran-api-v1";
+const API_MAX = 400; // most recent Quran API responses kept on the device
 const STATIC = [
   "/",
   "/index.html",
+  "/offline.html",
   "/style.css?v=20261205b",
   "/script.js?v=20261205b",
+  "/install.js?v=1",
   "/manifest.json",
   "/favicon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
   "/resources.html",
   "/about.html",
   "/contact.html",
@@ -14,55 +22,90 @@ const STATIC = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(STATIC))
-  );
+  e.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(STATIC)));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE && k !== API_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
+async function trimApiCache() {
+  const cache = await caches.open(API_CACHE);
+  const keys = await cache.keys();
+  for (let i = 0; i < keys.length - API_MAX; i++) await cache.delete(keys[i]);
+}
+
 self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
 
-  // Always fetch Quran API live — never cache it
-  if (url.hostname.includes("quran.com") || url.hostname.includes("qurancdn.com")) {
-    return;
-  }
+  // Audio streams use range requests and are large: always go to the network.
+  if (url.hostname.includes("qurancdn.com") || url.hostname.includes("everyayah") || req.destination === "audio") return;
 
-  // Prefer the deployed version for pages so editorial and policy updates do
-  // not remain hidden behind an old cache. Fall back to cache when offline.
-  if (e.request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname === "/") {
+  // Quran text API: show the network answer, keep a copy so surahs already
+  // read open again offline.
+  if (url.hostname === "api.quran.com") {
     e.respondWith(
-      fetch(e.request).then((response) => {
+      fetch(req).then((response) => {
         if (response.ok) {
           const clone = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(e.request, clone));
+          caches.open(API_CACHE).then((cache) => cache.put(req, clone)).then(trimApiCache);
         }
         return response;
-      }).catch(() => caches.match(e.request).then((cached) => cached || new Response("Offline", { status: 503 })))
+      }).catch(() => caches.match(req, { cacheName: API_CACHE }).then((hit) => hit || Response.error()))
     );
     return;
   }
 
-  // Cache-first for static assets
-  e.respondWith(
-    caches.match(e.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(e.request).then((response) => {
-        if (response.ok && e.request.method === "GET") {
+  // Google Fonts: cache first (the Mushaf font is needed offline too).
+  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((response) => {
+        const clone = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, clone));
+        return response;
+      }))
+    );
+    return;
+  }
+
+  // Other sites (ads, analytics): leave alone.
+  if (url.origin !== self.location.origin) return;
+
+  // Pages: newest version first, cached copy when offline, then the offline page.
+  if (req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname === "/") {
+    e.respondWith(
+      fetch(req).then((response) => {
+        if (response.ok) {
           const clone = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(e.request, clone));
+          caches.open(CACHE).then((cache) => cache.put(req, clone));
         }
         return response;
-      }).catch(() => cached || new Response("Offline", { status: 503 }));
+      }).catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((cached) => cached || caches.match("/offline.html"))
+      )
+    );
+    return;
+  }
+
+  // Static files: cache first.
+  e.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((response) => {
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, clone));
+        }
+        return response;
+      }).catch(() => new Response("Offline", { status: 503 }));
     })
   );
 });
