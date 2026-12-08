@@ -1,13 +1,13 @@
 // Quran YouOOO service worker: makes the site installable and readable offline.
-const CACHE = "quran-v8";
+const CACHE = "quran-v9";
 const API_CACHE = "quran-api-v1";
 const API_MAX = 400; // most recent Quran API responses kept on the device
 const STATIC = [
   "/",
   "/index.html",
   "/offline.html",
-  "/style.css?v=20261205b",
-  "/script.js?v=20261205b",
+  "/style.css?v=20261208a",
+  "/script.js?v=20261208a",
   "/install.js?v=1",
   "/manifest.json",
   "/favicon.png",
@@ -82,7 +82,7 @@ self.addEventListener("fetch", (e) => {
   // Pages: newest version first, cached copy when offline, then the offline page.
   if (req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith(".json") || url.pathname === "/") {
     e.respondWith(
-      fetch(req).then((response) => {
+      fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then((response) => {
         if (response.ok) {
           const clone = response.clone();
           caches.open(CACHE).then((cache) => cache.put(req, clone));

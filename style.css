@@ -1608,3 +1608,7 @@ body.reader-home[data-ui-language="arabic"] {
   .reader-home .audio-bar .playback-actions #sheet-open { order: 1; background: var(--green-soft); }
   .reader-home .audio-bar .playback-actions button:not(#play-selected):not(#sheet-open) { order: 2; }
 }
+
+/* "Show the end of the previous surah" button when a surah starts mid-page */
+.prev-surah-toggle{display:block;width:100%;margin:0 0 12px;padding:10px 14px;border:1px dashed rgba(127,127,127,.5);border-radius:12px;background:transparent;color:inherit;opacity:.75;font:inherit;font-size:.9rem;cursor:pointer;text-align:center}
+.prev-surah-toggle:hover{opacity:1}

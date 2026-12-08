@@ -1463,8 +1463,30 @@ function renderVerses(options = {}) {
   }
 }
 
+function foldPreviousSurah(chapterId) {
+  const startCard = versesContainer.querySelector(`.verse-card[data-verse-key="${chapterId}:1"]`);
+  if (!startCard) return;
+  const before = [];
+  for (let el = startCard.previousElementSibling; el; el = el.previousElementSibling) before.unshift(el);
+  const hidden = before.filter((el) => el.classList.contains("verse-card"));
+  if (!hidden.length) return;
+  before.forEach((el) => { el.hidden = true; });
+  const prev = getChapterById(Number(hidden[0].dataset.verseKey.split(":")[0]));
+  const first = hidden[0].dataset.verseKey.split(":")[1], last = hidden[hidden.length - 1].dataset.verseKey.split(":")[1];
+  const isArabic = state.settings?.uiLanguage === "arabic";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "prev-surah-toggle";
+  btn.textContent = isArabic
+    ? `▲ عرض نهاية سورة ${prev?.name_arabic || ""} (${first}–${last}) في أعلى هذه الصفحة`
+    : `▲ Show the end of ${prev?.name_simple || "the previous surah"} (ayahs ${first}–${last}) at the top of this page`;
+  btn.addEventListener("click", () => { before.forEach((el) => { el.hidden = false; }); btn.remove(); });
+  versesContainer.insertBefore(btn, startCard);
+  window.scrollTo({ top: Math.max(0, versesContainer.getBoundingClientRect().top + window.scrollY - 120), behavior: "auto" });
+}
+
 async function loadPage(page, options = {}) {
-  const { preservePlayback = false, preferredVerseKey = null } = options;
+  const { preservePlayback = false, preferredVerseKey = null, chapterId = null } = options;
   state.currentPage = Math.max(1, Math.min(604, Number(page) || 1));
   state.tafsirByVerseKey = {};
   pageInput.value = String(state.currentPage);
@@ -1493,7 +1515,10 @@ async function loadPage(page, options = {}) {
       throw new Error(t("noVersesReturned"));
     }
 
-    const chapter = getChapterForPage(state.currentPage);
+    // A page can hold the end of one surah and the start of the next (e.g. page 293: Al-Isra 105-111, then Al-Kahf).
+    // When a surah was chosen, keep that surah instead of the first one on the page.
+    const wantedChapterId = chapterId || (preferredVerseKey ? Number(String(preferredVerseKey).split(":")[0]) : null);
+    const chapter = (wantedChapterId && getChapterById(wantedChapterId)) || getChapterForPage(state.currentPage);
     if (chapter) {
       chapterLabel.textContent = `${chapter.id}. ${chapter.name_simple} (${chapter.name_arabic})`;
       chapterSelect.value = String(chapter.id);
@@ -1510,6 +1535,9 @@ async function loadPage(page, options = {}) {
     if (!preservePlayback) {
       primeSelectedChapterAudio();
     }
+    // Opening a surah: fold away the end of the previous surah so the page starts with the surah that was chosen.
+    const startsSurah = chapterId || (preferredVerseKey && /:1$/.test(String(preferredVerseKey)) ? wantedChapterId : null);
+    if (startsSurah) foldPreviousSurah(startsSurah);
     saveReaderState();
   } catch (error) {
     setError(
@@ -1655,7 +1683,7 @@ async function runReaderSearch() {
 
   if (chapter?.pages?.[0]) {
     chapterSelect.value = String(chapter.id);
-    await loadPage(chapter.pages[0]);
+    await loadPage(chapter.pages[0], { chapterId: chapter.id, preferredVerseKey: `${chapter.id}:1` });
     return;
   }
 
@@ -1720,7 +1748,7 @@ async function bootstrap() {
 chapterSelect.addEventListener("change", () => {
   const chapter = state.chapters.find((item) => item.id === Number(chapterSelect.value));
   if (chapter?.pages?.[0]) {
-    loadPage(chapter.pages[0]);
+    loadPage(chapter.pages[0], { chapterId: chapter.id, preferredVerseKey: `${chapter.id}:1` });
   }
 });
 
