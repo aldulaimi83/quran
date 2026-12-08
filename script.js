@@ -928,6 +928,7 @@ async function openMushafOverlay() {
 
   state.fullScreen.chapterId = chapter.id;
   state.fullScreen.isOpen = true;
+  if (!(history.state && history.state.mushafOpen)) history.pushState({ mushafOpen: true }, "");
   mushafOverlay.hidden = false;
   mushafOverlay.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -946,7 +947,13 @@ async function openMushafOverlay() {
   renderMushafOverlayVerses();
 }
 
-function closeMushafOverlay() {
+function closeMushafOverlay(fromHistory = false) {
+  if (!state.fullScreen.isOpen) return;
+  // Opening full screen added a history entry so the phone's back gesture can close it; remove it when closing another way.
+  if (fromHistory !== true && history.state && history.state.mushafOpen) {
+    history.back();
+    return; // the popstate handler finishes closing
+  }
   state.fullScreen.isOpen = false;
   mushafOverlay.hidden = true;
   mushafOverlay.setAttribute("aria-hidden", "true");
@@ -1844,8 +1851,10 @@ playSelectedButton.addEventListener("click", playSelectedVerse);
 playPageButton.addEventListener("click", playCurrentPageVerseByVerse);
 playSurahButton.addEventListener("click", playFullSurah);
 openFullscreenReadingButton?.addEventListener("click", openMushafOverlay);
-closeMushafOverlayButton?.addEventListener("click", closeMushafOverlay);
-mushafExitButton?.addEventListener("click", closeMushafOverlay);
+closeMushafOverlayButton?.addEventListener("click", () => closeMushafOverlay());
+document.querySelector("#mushaf-floating-exit")?.addEventListener("click", () => closeMushafOverlay());
+window.addEventListener("popstate", () => { if (state.fullScreen.isOpen) closeMushafOverlay(true); });
+mushafExitButton?.addEventListener("click", () => closeMushafOverlay());
 mushafRepeatToggleButton?.addEventListener("click", () => {
   state.settings.repeatVerse = !state.settings.repeatVerse;
   applyReaderSettings();
