@@ -2079,67 +2079,154 @@ audioPlayer.addEventListener("ended", () => {
 })();
 
 // ---- Hands-free listening mode (?listen=1&reciter=3) ----
+// Nobody is there to press a button, so every step has a time limit and the watchdog always retries.
 function startListenMode() {
   document.body.classList.add("listen-mode");
+  const STEP_LIMIT = 30000;   // longest time one start may take
+  const STALL_LIMIT = 12000;  // recitation not moving for this long means it is stuck
+  let run = 0;                // newest start; older ones stop themselves
+  let startedAt = 0;          // non-zero while a start is in progress
   let surah = 0;
-  let starting = false;
+  let failures = 0;
+  let ayahMode = false;       // backup: one small file per ayah, so no jumping inside a long recording
   let pausedByPerson = false;
+  let lastGesture = 0;
   let lastTime = -1;
   let lastMove = Date.now();
 
-  async function listenFrom(verseKey) {
-    if (starting) return;
-    starting = true;
-    surah = Number(verseKey.split(":")[0]);
+  function note(text) {
     try {
+      const log = JSON.parse(localStorage.getItem(`${LISTEN_KEY}-log`) || "[]");
+      log.push(`${new Date().toISOString().slice(0, 19)} ${text}`);
+      localStorage.setItem(`${LISTEN_KEY}-log`, JSON.stringify(log.slice(-40)));
+    } catch (error) { /* storage off */ }
+    console.info(`[listen] ${text}`);
+  }
+
+  // Resolves when the audio is ready, or after a while: the watchdog judges the result.
+  function audioReady(limit) {
+    return new Promise((resolve) => {
+      if (audioPlayer.readyState >= 1) { resolve(); return; }
+      const done = () => { clearTimeout(timer); audioPlayer.removeEventListener("loadedmetadata", done); resolve(); };
+      const timer = setTimeout(done, limit);
+      audioPlayer.addEventListener("loadedmetadata", done);
+    });
+  }
+
+  async function playAyah(verseKey, id) {
+    if (!getVerseByKey(verseKey)) await goToVerseKey(verseKey);
+    if (id !== run) return;
+    state.playback.mode = "verse";
+    selectVerse(verseKey, { autoplay: true, keepPlaybackMode: true });
+  }
+
+  async function listenFrom(verseKey) {
+    const id = ++run;
+    startedAt = Date.now();
+    surah = Number(verseKey.split(":")[0]);
+    note(`start ${verseKey}${ayahMode ? " ayah by ayah" : ""}`);
+    try {
+      audioPlayer.pause();
       audioPlayer.removeAttribute("src"); // forces a fresh load after a network error
       await goToVerseKey(verseKey);
+      if (id !== run) return;
       await openMushafOverlay();
-      await playFullSurah(verseKey);
+      if (id !== run) return;
+      if (ayahMode) {
+        await playAyah(verseKey, id);
+      } else {
+        playFullSurah(verseKey); // not awaited: a browser may never answer a stuck play request
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await audioReady(10000);
+        if (id !== run) return;
+        const target = state.playback.surahTimestamps.find((item) => item.verse_key === verseKey);
+        const seconds = (target?.timestamp_from || 0) / 1000;
+        if (audioPlayer.readyState >= 1 && seconds > 0 && audioPlayer.currentTime < seconds - 1) {
+          audioPlayer.currentTime = seconds;
+        }
+      }
     } catch (error) {
-      /* the watchdog below tries again */
+      note(`start failed: ${error?.message || error}`);
     } finally {
-      pausedByPerson = false;
-      lastTime = -1;
-      lastMove = Date.now();
-      starting = false;
+      if (id === run) {
+        startedAt = 0;
+        pausedByPerson = false;
+        lastTime = -1;
+        lastMove = Date.now();
+      }
     }
   }
 
+  // Only a real key press or click counts as a person pausing; anything else is resumed.
+  ["pointerdown", "keydown"].forEach((type) => {
+    document.addEventListener(type, (event) => { if (event.isTrusted) lastGesture = Date.now(); }, true);
+  });
   audioPlayer.addEventListener("pause", () => {
-    if (!audioPlayer.ended && !starting) pausedByPerson = true;
+    if (!audioPlayer.ended && !startedAt && Date.now() - lastGesture < 1500) pausedByPerson = true;
   });
   audioPlayer.addEventListener("play", () => { pausedByPerson = false; });
+  audioPlayer.addEventListener("error", () => note(`audio error ${audioPlayer.error?.code || ""}`));
+
   audioPlayer.addEventListener("timeupdate", () => {
     const key = state.playback.activeVerseKey;
-    if (!starting && !audioPlayer.paused && key && Number(key.split(":")[0]) === surah && key !== getListenPosition()) {
-      setListenPosition(key);
-    }
+    if (startedAt || audioPlayer.paused || !key || Number(key.split(":")[0]) !== surah || key === getListenPosition()) return;
+    setListenPosition(key);
+    failures = 0;
   });
+
   audioPlayer.addEventListener("ended", () => {
-    if (starting || state.playback.mode !== "surah") return;
+    if (startedAt) return;
+    const [current, ayah] = String(state.playback.activeVerseKey || "").split(":").map(Number);
+    if (ayahMode && state.playback.mode === "verse" && current === surah) {
+      const total = (state.fullScreen.versesByChapter[surah] || []).length;
+      if (ayah < total) {
+        const next = `${surah}:${ayah + 1}`;
+        setListenPosition(next);
+        lastMove = Date.now();
+        playAyah(next, run).catch(() => {});
+        return;
+      }
+    } else if (state.playback.mode !== "surah") {
+      return;
+    }
+    ayahMode = false; // a new surah starts at its beginning, so the full recording is fine again
+    failures = 0;
     const next = `${surah >= 114 ? 1 : surah + 1}:1`;
     setListenPosition(next);
     listenFrom(next);
   });
 
-  // Watchdog: if the recitation has not moved for 20 seconds (Wi-Fi drop, failed load), start again from the saved ayah.
   setInterval(() => {
-    if (audioPlayer.currentTime !== lastTime) {
-      lastTime = audioPlayer.currentTime;
-      lastMove = Date.now();
-      return;
+    const now = Date.now();
+    if (startedAt) {
+      if (now - startedAt < STEP_LIMIT) return;
+      note("start took too long");
+    } else {
+      if (audioPlayer.currentTime !== lastTime) {
+        lastTime = audioPlayer.currentTime;
+        lastMove = now;
+        return;
+      }
+      if (pausedByPerson || now - lastMove < STALL_LIMIT) return;
+      note(`stuck at ${audioPlayer.currentTime.toFixed(1)}s ready=${audioPlayer.readyState} seeking=${audioPlayer.seeking} paused=${audioPlayer.paused}`);
     }
-    if (starting || pausedByPerson || Date.now() - lastMove < 20000) return;
-    lastMove = Date.now();
+    lastMove = now;
     if (!state.chapters.length) {
+      startedAt = 0;
       if (navigator.onLine) window.location.reload();
       return;
     }
+    failures += 1;
+    if (failures >= 2) ayahMode = !ayahMode; // try the other way of playing
     listenFrom(getListenPosition());
   }, 2000);
 
   if (state.chapters.length) listenFrom(getListenPosition());
 }
 
-bootstrap().then(() => { if (LISTEN_MODE) startListenMode(); });
+if (LISTEN_MODE) {
+  // If the first load hangs, start anyway after 30 seconds; the watchdog then reloads or retries.
+  Promise.race([bootstrap(), new Promise((resolve) => setTimeout(resolve, 30000))]).then(startListenMode);
+} else {
+  bootstrap();
+}
