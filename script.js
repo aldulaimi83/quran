@@ -651,7 +651,7 @@ function applyReaderSettings(options = {}) {
 }
 
 function updateVerseUrl(verseKey = state.selectedVerseKey) {
-  if (!verseKey) {
+  if (LISTEN_MODE || !verseKey) {
     return;
   }
   const [surah, ayah] = String(verseKey).split(":");
