@@ -1,6 +1,10 @@
 const API_BASE = "https://api.quran.com/api/v4";
 const AUDIO_CDN_BASE = "https://audio.qurancdn.com/";
 const STORAGE_KEY = "quran-youooo-reader-state";
+// Hands-free listening (?listen=1): full screen, starts by itself, continues surah after surah,
+// and keeps its own place so it never changes the visitor's normal reading position.
+const LISTEN_MODE = new URLSearchParams(window.location.search).get("listen") === "1";
+const LISTEN_KEY = "quran-youooo-listen-position";
 const MIN_FONT_SCALE = 0.82;
 const MAX_FONT_SCALE = 1.45;
 const JUZ_PAGE_STARTS = [
@@ -378,7 +382,31 @@ function loadSavedState() {
   }
 }
 
+// ?season=2027: the first visit of a new season starts again from Al-Fatiha; later visits continue.
+function startListenSeason() {
+  const season = new URLSearchParams(window.location.search).get("season");
+  if (!LISTEN_MODE || !season) return;
+  try {
+    if (localStorage.getItem(`${LISTEN_KEY}-season`) !== season) {
+      localStorage.setItem(LISTEN_KEY, "1:1");
+      localStorage.setItem(`${LISTEN_KEY}-season`, season);
+    }
+  } catch (error) { /* storage off */ }
+}
+startListenSeason();
+
+function getListenPosition() {
+  let saved = null;
+  try { saved = localStorage.getItem(LISTEN_KEY); } catch (error) { /* storage off */ }
+  return /^\d{1,3}:\d{1,3}$/.test(saved || "") ? saved : "1:1";
+}
+
+function setListenPosition(verseKey) {
+  try { localStorage.setItem(LISTEN_KEY, verseKey); } catch (error) { /* storage off */ }
+}
+
 function saveReaderState() {
+  if (LISTEN_MODE) return;
   const payload = {
     page: state.currentPage,
     selectedVerseKey: state.selectedVerseKey,
@@ -396,6 +424,10 @@ function getInitialTarget() {
   const surah = Number(params.get("surah") || params.get("chapter"));
   const ayah = Number(params.get("ayah") || params.get("verse"));
   const page = Number(params.get("page"));
+
+  if (LISTEN_MODE) {
+    return { verseKey: getListenPosition() };
+  }
 
   if (surah && ayah) {
     return { verseKey: `${surah}:${ayah}` };
@@ -439,6 +471,11 @@ function applySavedPreferences() {
       repeatVerse: Boolean(saved.settings.repeatVerse),
       uiLanguage: saved.settings.uiLanguage === "arabic" ? "arabic" : "english",
     };
+  }
+  if (LISTEN_MODE) {
+    const reciter = Number(new URLSearchParams(window.location.search).get("reciter"));
+    if (reciter) state.selectedReciterId = reciter;
+    state.settings.repeatVerse = false;
   }
 }
 
@@ -906,6 +943,15 @@ function syncMushafPlaybackState() {
     );
     if (activeWord) {
       activeWord.classList.add("is-playing");
+      if (LISTEN_MODE) {
+        // Follow the word, not the ayah: a long ayah can be taller than the screen.
+        const box = activeWord.getBoundingClientRect();
+        if (box.top < window.innerHeight * 0.25 || box.bottom > window.innerHeight * 0.75) {
+          activeWord.scrollIntoView({ behavior: "auto", block: "center" });
+        }
+        updateMushafOverlayHeader();
+        return;
+      }
     }
   }
 
@@ -1606,7 +1652,7 @@ async function primeSelectedChapterAudio() {
     state.surahAudioByKey[cacheKey] = null;
   }
 }
-async function playFullSurah() {
+async function playFullSurah(startVerseKey) {
   const chapter = getSelectedChapter();
   if (!chapter || !state.selectedReciterId) {
     audioCaption.textContent = t("selectSurahFirst");
@@ -1632,11 +1678,16 @@ async function playFullSurah() {
 
     state.playback.surahTimestamps = chapterAudio.timestamps || [];
     audioCaption.textContent = t("playingFullSurah", { surah: chapter.name_simple });
-    if (state.playback.surahTimestamps[0]?.verse_key) {
-      highlightSelectedVerse(state.playback.surahTimestamps[0].verse_key);
-      state.playback.activeVerseKey = state.playback.surahTimestamps[0].verse_key;
+    // The Play button passes a click event here, so only a verse key string counts as a start point.
+    const startPoint = typeof startVerseKey === "string"
+      ? state.playback.surahTimestamps.find((item) => item.verse_key === startVerseKey)
+      : null;
+    const firstTimestamp = startPoint || state.playback.surahTimestamps[0];
+    if (firstTimestamp?.verse_key) {
+      highlightSelectedVerse(firstTimestamp.verse_key);
+      state.playback.activeVerseKey = firstTimestamp.verse_key;
     }
-    await playAudioFromSource(audioUrl, { startAt: 0 });
+    await playAudioFromSource(audioUrl, { startAt: startPoint ? (startPoint.timestamp_from || 0) / 1000 : 0 });
     syncMushafPlaybackState();
   } catch (error) {
     state.playback.mode = "idle";
@@ -2027,4 +2078,68 @@ audioPlayer.addEventListener("ended", () => {
   }
 })();
 
-bootstrap();
+// ---- Hands-free listening mode (?listen=1&reciter=3) ----
+function startListenMode() {
+  document.body.classList.add("listen-mode");
+  let surah = 0;
+  let starting = false;
+  let pausedByPerson = false;
+  let lastTime = -1;
+  let lastMove = Date.now();
+
+  async function listenFrom(verseKey) {
+    if (starting) return;
+    starting = true;
+    surah = Number(verseKey.split(":")[0]);
+    try {
+      audioPlayer.removeAttribute("src"); // forces a fresh load after a network error
+      await goToVerseKey(verseKey);
+      await openMushafOverlay();
+      await playFullSurah(verseKey);
+    } catch (error) {
+      /* the watchdog below tries again */
+    } finally {
+      pausedByPerson = false;
+      lastTime = -1;
+      lastMove = Date.now();
+      starting = false;
+    }
+  }
+
+  audioPlayer.addEventListener("pause", () => {
+    if (!audioPlayer.ended && !starting) pausedByPerson = true;
+  });
+  audioPlayer.addEventListener("play", () => { pausedByPerson = false; });
+  audioPlayer.addEventListener("timeupdate", () => {
+    const key = state.playback.activeVerseKey;
+    if (!starting && !audioPlayer.paused && key && Number(key.split(":")[0]) === surah && key !== getListenPosition()) {
+      setListenPosition(key);
+    }
+  });
+  audioPlayer.addEventListener("ended", () => {
+    if (starting || state.playback.mode !== "surah") return;
+    const next = `${surah >= 114 ? 1 : surah + 1}:1`;
+    setListenPosition(next);
+    listenFrom(next);
+  });
+
+  // Watchdog: if the recitation has not moved for 20 seconds (Wi-Fi drop, failed load), start again from the saved ayah.
+  setInterval(() => {
+    if (audioPlayer.currentTime !== lastTime) {
+      lastTime = audioPlayer.currentTime;
+      lastMove = Date.now();
+      return;
+    }
+    if (starting || pausedByPerson || Date.now() - lastMove < 20000) return;
+    lastMove = Date.now();
+    if (!state.chapters.length) {
+      if (navigator.onLine) window.location.reload();
+      return;
+    }
+    listenFrom(getListenPosition());
+  }, 2000);
+
+  if (state.chapters.length) listenFrom(getListenPosition());
+}
+
+bootstrap().then(() => { if (LISTEN_MODE) startListenMode(); });

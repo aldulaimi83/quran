@@ -1,13 +1,13 @@
 // Quran YouOOO service worker: makes the site installable and readable offline.
-const CACHE = "quran-v10";
+const CACHE = "quran-v11";
 const API_CACHE = "quran-api-v1";
 const API_MAX = 400; // most recent Quran API responses kept on the device
 const STATIC = [
   "/",
   "/index.html",
   "/offline.html",
-  "/style.css?v=20261208b",
-  "/script.js?v=20261208b",
+  "/style.css?v=20261224a",
+  "/script.js?v=20261224a",
   "/install.js?v=1",
   "/manifest.json",
   "/favicon.png",
